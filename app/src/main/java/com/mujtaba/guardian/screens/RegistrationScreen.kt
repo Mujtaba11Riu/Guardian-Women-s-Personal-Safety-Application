@@ -55,10 +55,12 @@ import com.mujtaba.guardian.ui.theme.GuardianNavy
 import com.mujtaba.guardian.ui.theme.SosRed
 import com.mujtaba.guardian.ui.theme.TextMuted
 
+
+// yaha avatar show hoga name ka
 @Composable
 fun RegistrationScreen(
     onBack: () -> Unit,
-    onCreateAccount: () -> Unit,
+    onCreateAccount: (String) -> Unit,
     onLogin: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -207,10 +209,11 @@ fun RegistrationScreen(
 
         Spacer(Modifier.height(18.dp))
 
+        //ya b chang kia ha
         Button(
             onClick = {
                 val result = validate()
-                if (result == null) onCreateAccount() else error = result
+                if (result == null) onCreateAccount(name.trim()) else error = result
             },
             modifier = Modifier
                 .fillMaxWidth()
