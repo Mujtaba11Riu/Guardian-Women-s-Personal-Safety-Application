@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +42,7 @@ import com.mujtaba.guardian.ui.theme.GuardianGreen
 import com.mujtaba.guardian.ui.theme.GuardianNavy
 import com.mujtaba.guardian.ui.theme.SosRed
 import com.mujtaba.guardian.ui.theme.TextMuted
+import androidx.compose.foundation.layout.PaddingValues
 
 @Composable
 fun WelcomeScreen(
@@ -56,18 +58,20 @@ fun WelcomeScreen(
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Illustration: ring + shield + floating chips
-        Box(
+        // Illustration: takes whatever space is left, so small screens still fit
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(328.dp)
+                .weight(1f)
         ) {
+            val ring = minOf(maxWidth * 0.85f, maxHeight)
+
             Canvas(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(305.dp)
+                    .size(ring)
             ) {
                 drawCircle(
                     color = Color(0xFF1C3858),
@@ -80,7 +84,7 @@ fun WelcomeScreen(
                 contentDescription = "Guardian logo",
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(135.dp)
+                    .size(ring * 0.44f)
             )
 
             FloatingChip(
@@ -88,48 +92,47 @@ fun WelcomeScreen(
                 dotColor = GuardianGreen,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .offset(x = 44.dp, y = 93.dp)
+                    .offset(x = maxWidth * 0.12f, y = maxHeight * 0.28f)
             )
             FloatingChip(
                 label = "SMS",
                 dotColor = GuardianGreen,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = (-47).dp, y = 60.dp)
+                    .offset(x = -(maxWidth * 0.13f), y = maxHeight * 0.18f)
             )
             FloatingChip(
                 label = "SOS",
                 dotColor = SosRed,
                 modifier = Modifier
-                    .align(Alignment.TopStart)
                     .align(Alignment.TopEnd)
-                    .offset(x = (-27).dp, y = 237.dp)
+                    .offset(x = -(maxWidth * 0.07f), y = maxHeight * 0.72f)
             )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
         Text(
             text = "Your Safety,\nOur Priority",
             color = Color.White,
-            fontSize = 30.sp,
-            lineHeight = 38.sp,
+            fontSize = 28.sp,
+            lineHeight = 36.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
 
         Text(
             text = "One tap alerts your trusted family and shares your live location, even when you can't use your phone.",
             color = TextMuted,
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 32.dp)
         )
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(24.dp))
 
         Column(
             modifier = Modifier
@@ -163,9 +166,10 @@ fun WelcomeScreen(
                         .height(52.dp),
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(1.5.dp, GuardianGreen),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GuardianGreen)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GuardianGreen),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Login", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Login", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 OutlinedButton(
@@ -175,14 +179,20 @@ fun WelcomeScreen(
                         .height(52.dp),
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(1.5.dp, Color(0xFF254060)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Create Account", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Create Account",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 }
             }
-
-            Spacer(Modifier.height(40.dp))
         }
+
+        Spacer(Modifier.height(32.dp))
     }
 }
 

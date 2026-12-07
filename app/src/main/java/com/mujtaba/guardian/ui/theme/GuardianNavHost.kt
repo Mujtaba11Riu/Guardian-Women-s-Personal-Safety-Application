@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.mujtaba.guardian.screens.RegistrationScreen
 import com.mujtaba.guardian.screens.SplashScreen
 import com.mujtaba.guardian.screens.WelcomeScreen
 
@@ -16,6 +17,7 @@ object Routes {
     const val SPLASH = "splash"
     const val WELCOME = "welcome"
     const val REGISTER = "register"
+    const val HOME = "home"
 }
 
 @Composable
@@ -37,9 +39,20 @@ fun GuardianNavHost() {
             )
         }
         composable(Routes.REGISTER) {
-            // Placeholder, agle step mein asli Registration screen banayenge
+            RegistrationScreen(
+                onBack = { nav.popBackStack() },
+                onLogin = { nav.popBackStack() },
+                onCreateAccount = {
+                    nav.navigate(Routes.HOME) {
+                        popUpTo(Routes.WELCOME) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(Routes.HOME) {
+            // Placeholder, agle step mein asli Home screen (SOS button) banayenge
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Registration screen yahan aayegi")
+                Text("Home screen yahan aayegi")
             }
         }
     }
