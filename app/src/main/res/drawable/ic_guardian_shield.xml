@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+    <group
+        android:translateX="80"
+        android:translateY="13.5"
+        android:scaleX="0.5"
+        android:scaleY="0.5">
+
+        <!-- glow -->
+        <path
+            android:pathData="M0 0C32 24 68 38 107 46L107 100C107 180 60 236 0 266C-60 236 -107 180 -107 100L-107 46C-68 38 -32 24 0 0Z"
+            android:strokeColor="#CEFA4B"
+            android:strokeAlpha="0.25"
+            android:strokeWidth="15.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M-14 138.2L-28 197L28 197L14 138.2A36 36 0 1 0 -14 138.2Z"
+            android:strokeColor="#CEFA4B"
+            android:strokeAlpha="0.25"
+            android:strokeWidth="15.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M-20 108L-7 121L19 96"
+            android:strokeColor="#CEFA4B"
+            android:strokeAlpha="0.25"
+            android:strokeWidth="15.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- main lines -->
+        <path
+            android:pathData="M0 0C32 24 68 38 107 46L107 100C107 180 60 236 0 266C-60 236 -107 180 -107 100L-107 46C-68 38 -32 24 0 0Z"
+            android:strokeColor="#CEFA4B"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M-14 138.2L-28 197L28 197L14 138.2A36 36 0 1 0 -14 138.2Z"
+            android:strokeColor="#CEFA4B"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M-20 108L-7 121L19 96"
+            android:strokeColor="#CEFA4B"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
