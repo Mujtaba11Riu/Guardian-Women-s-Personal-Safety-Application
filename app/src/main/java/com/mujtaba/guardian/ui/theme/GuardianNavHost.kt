@@ -27,6 +27,7 @@ import com.mujtaba.guardian.screens.SplashScreen
 import com.mujtaba.guardian.screens.TrustedContactsScreen
 import com.mujtaba.guardian.screens.WelcomeScreen
 import com.mujtaba.guardian.ui.theme.GuardianNavy
+import com.mujtaba.guardian.data.UserProfile
 
 object Routes {
     const val SPLASH = "splash"
@@ -43,8 +44,9 @@ object Routes {
 @Composable
 fun GuardianNavHost() {
     val nav = rememberNavController()
-    var userName by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val userProfile = remember { UserProfile.get(context) }
+    val userName by userProfile.name.collectAsState()
     val contactRepo = remember { ContactRepository.get(context) }
     val contacts by contactRepo.contacts.collectAsState()
 
@@ -71,7 +73,7 @@ fun GuardianNavHost() {
                 onBack = { nav.popBackStack() },
                 onLogin = { nav.popBackStack() },
                 onCreateAccount = { name ->
-                    userName = name
+                    userProfile.saveName(name)
                     nav.navigate(Routes.HOME) {
                         popUpTo(Routes.WELCOME) { inclusive = true }
                     }

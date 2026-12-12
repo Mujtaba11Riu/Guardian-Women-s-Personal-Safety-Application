@@ -1,5 +1,8 @@
 package com.mujtaba.guardian.screens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +61,8 @@ import com.mujtaba.guardian.components.GuardianBottomBar
 import com.mujtaba.guardian.data.ContactRepository
 import com.mujtaba.guardian.data.PhoneUtils
 import com.mujtaba.guardian.data.TrustedContact
+import com.mujtaba.guardian.data.UserProfile
+import com.mujtaba.guardian.sms.SmsSender
 import com.mujtaba.guardian.ui.theme.GuardianCard
 import com.mujtaba.guardian.ui.theme.GuardianGreen
 import com.mujtaba.guardian.ui.theme.GuardianNavy
@@ -73,10 +78,12 @@ fun TrustedContactsScreen(onTabSelected: (BottomTab) -> Unit) {
     val context = LocalContext.current
     val repo = remember { ContactRepository.get(context) }
     val contacts by repo.contacts.collectAsState()
+    val userName by remember { UserProfile.get(context) }.name.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TrustedContact?>(null) }
     var toDelete by remember { mutableStateOf<TrustedContact?>(null) }
+    var verifying by remember { mutableStateOf<TrustedContact?>(null) }
 
     val verifiedCount = contacts.count { it.isVerified }
     val canAddMore = contacts.size < ContactRepository.MAX_CONTACTS
@@ -121,7 +128,8 @@ fun TrustedContactsScreen(onTabSelected: (BottomTab) -> Unit) {
                     ContactCard(
                         contact = contact,
                         onEdit = { editing = contact },
-                        onDelete = { toDelete = contact }
+                        onDelete = { toDelete = contact },
+                        onVerify = { verifying = contact }
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -172,6 +180,15 @@ fun TrustedContactsScreen(onTabSelected: (BottomTab) -> Unit) {
             initial = contact,
             onDismiss = { editing = null },
             onSave = { name, phone, relation -> repo.update(contact.id, name, phone, relation) }
+        )
+    }
+
+    verifying?.let { contact ->
+        VerifyDialog(
+            contact = contact,
+            onDismiss = { verifying = null },
+            onSendCode = { repo.sendVerificationCode(context, contact.id, userName) },
+            onConfirm = { code -> repo.confirmVerificationCode(contact.id, code) }
         )
     }
 
@@ -269,7 +286,8 @@ private fun EmptyState() {
 private fun ContactCard(
     contact: TrustedContact,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onVerify: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -311,6 +329,20 @@ private fun ContactCard(
                 .filter { it.isNotBlank() }
                 .joinToString("  ·  ")
             Text(text = sub, color = TextMuted, fontSize = 13.sp, maxLines = 1)
+            if (!contact.isVerified) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Verify now",
+                    color = GuardianNavy,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(GuardianGreen)
+                        .clickable { onVerify() }
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
         }
 
         IconButton(onClick = onEdit) {
@@ -420,6 +452,105 @@ private fun ContactDialog(
                 val result = onSave(name, phone, relation)
                 if (result == null) onDismiss() else error = result
             }) { Text("Save", color = GuardianGreen, fontWeight = FontWeight.SemiBold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }
+        }
+    )
+}
+
+/**
+ * Step 1: send a 6-digit code by SMS. Step 2: user types the code the contact tells her.
+ */
+@Composable
+private fun VerifyDialog(
+    contact: TrustedContact,
+    onDismiss: () -> Unit,
+    onSendCode: () -> String?,
+    onConfirm: (String) -> String?
+) {
+    val context = LocalContext.current
+    var codeSent by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun sendCode() {
+        val result = onSendCode()
+        if (result == null) {
+            codeSent = true
+            error = null
+        } else {
+            error = result
+        }
+    }
+
+    // Asks for SMS permission at runtime (Android shows its own popup)
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) sendCode() else error = "SMS permission is needed to verify contacts"
+    }
+
+    fun requestSend() {
+        if (SmsSender.hasPermission(context)) sendCode()
+        else permissionLauncher.launch(Manifest.permission.SEND_SMS)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = GuardianCard,
+        title = { Text("Verify ${contact.name}", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text(
+                    text = if (!codeSent)
+                        "A 6-digit code will be sent by SMS to ${PhoneUtils.display(contact.phone)}. " +
+                                "Ask ${contact.name} to tell you the code."
+                    else
+                        "Code sent to ${PhoneUtils.display(contact.phone)}. Enter the code " +
+                                "${contact.name} tells you. It is valid for 10 minutes.",
+                    color = TextMuted,
+                    fontSize = 14.sp
+                )
+                if (codeSent) {
+                    Spacer(Modifier.height(12.dp))
+                    DialogField(
+                        value = code,
+                        onValueChange = { code = it.filter { c -> c.isDigit() }.take(6); error = null },
+                        label = "6-digit code",
+                        keyboardType = KeyboardType.NumberPassword
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = { requestSend() }) {
+                        Text("Resend code", color = TextMuted, fontSize = 13.sp)
+                    }
+                }
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = SosRed, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            if (!codeSent) {
+                TextButton(onClick = { requestSend() }) {
+                    Text("Send Code", color = GuardianGreen, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                TextButton(
+                    onClick = {
+                        val result = onConfirm(code)
+                        if (result == null) onDismiss() else error = result
+                    },
+                    enabled = code.length == 6
+                ) {
+                    Text(
+                        "Verify",
+                        color = if (code.length == 6) GuardianGreen else TextMuted,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }

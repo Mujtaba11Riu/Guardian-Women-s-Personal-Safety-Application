@@ -2,11 +2,15 @@ package com.mujtaba.guardian.data
 
 import android.content.Context
 import com.mujtaba.guardian.security.SecureStore
+import com.mujtaba.guardian.sms.SmsSender
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -69,8 +73,71 @@ class ContactRepository private constructor(context: Context) {
         persist(_contacts.value.filterNot { it.id == id })
     }
 
-    /** Will be called by the SMS verification step (next part of the project). */
-    fun markVerified(id: String) {
+    // ---------------- SMS verification ----------------
+
+    private class PendingCode(val code: String, val expiresAt: Long, var wrongTries: Int = 0)
+
+    private val pendingCodes = mutableMapOf<String, PendingCode>()
+    private val lastSentAt = mutableMapOf<String, Long>()
+    private val random = SecureRandom()
+
+    /**
+     * Sends a random 6-digit code by SMS to the contact. The contact tells the
+     * user the code, which proves the number is real and the person agreed.
+     * Returns null on success, or an error message.
+     */
+    fun sendVerificationCode(context: Context, id: String, userName: String): String? {
+        val contact = _contacts.value.find { it.id == id } ?: return "Contact not found"
+        if (!SmsSender.hasPermission(context)) return "SMS permission is needed to send the code"
+
+        val now = System.currentTimeMillis()
+        val last = lastSentAt[id]
+        if (last != null && now - last < RESEND_WAIT_MS) {
+            val wait = (RESEND_WAIT_MS - (now - last)) / 1000
+            return "Please wait $wait seconds before sending again"
+        }
+
+        val code = String.format(Locale.US, "%06d", random.nextInt(1_000_000))
+        val sender = userName.ifBlank { "A GUARDIAN user" }
+        val message = "$sender added you as a trusted contact in the GUARDIAN safety app. " +
+                "You will get her location by SMS if she needs help. " +
+                "If you agree, tell her this code: $code"
+
+        if (!SmsSender.send(context, contact.phone, message)) {
+            return "Could not send SMS. Check your SIM and signal."
+        }
+        pendingCodes[id] = PendingCode(code, now + CODE_VALID_MS)
+        lastSentAt[id] = now
+        return null
+    }
+
+    /** Checks the code the user typed. Returns null if correct (contact becomes Verified). */
+    fun confirmVerificationCode(id: String, entered: String): String? {
+        val pending = pendingCodes[id] ?: return "No code sent yet. Tap Send Code first."
+        if (System.currentTimeMillis() > pending.expiresAt) {
+            pendingCodes.remove(id)
+            return "Code expired. Send a new one."
+        }
+        // Constant-time comparison: takes the same time whether the first digit
+        // or the last digit is wrong, so timing reveals nothing about the code.
+        val correct = MessageDigest.isEqual(
+            entered.trim().toByteArray(), pending.code.toByteArray()
+        )
+        if (!correct) {
+            pending.wrongTries++
+            val left = MAX_WRONG_TRIES - pending.wrongTries
+            if (left <= 0) {
+                pendingCodes.remove(id) // stop guessing: a new code must be sent
+                return "Too many wrong tries. Send a new code."
+            }
+            return "Wrong code. $left tries left."
+        }
+        pendingCodes.remove(id)
+        markVerified(id)
+        return null
+    }
+
+    private fun markVerified(id: String) {
         persist(_contacts.value.map { if (it.id == id) it.copy(status = ContactStatus.VERIFIED) else it })
     }
 
@@ -125,6 +192,9 @@ class ContactRepository private constructor(context: Context) {
 
     companion object {
         const val MAX_CONTACTS = 5
+        private const val CODE_VALID_MS = 10 * 60 * 1000L   // code works for 10 minutes
+        private const val RESEND_WAIT_MS = 60 * 1000L       // 1 SMS per minute per contact
+        private const val MAX_WRONG_TRIES = 3
         private const val PREFS_NAME = "guardian_secure"
         private const val KEY_CONTACTS = "trusted_contacts"
 
