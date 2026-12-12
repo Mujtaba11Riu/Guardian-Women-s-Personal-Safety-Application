@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mujtaba.guardian.security.PinManager
 import com.mujtaba.guardian.sos.SosManager
 import com.mujtaba.guardian.sos.SosStatus
 import com.mujtaba.guardian.sos.StepState
@@ -70,9 +71,6 @@ import com.mujtaba.guardian.ui.theme.SosRed
 import com.mujtaba.guardian.ui.theme.TextMuted
 import kotlinx.coroutines.delay
 
-// TODO: temporary demo PIN. Later: user sets their own PIN in Settings and we
-// store only a hash of it (never the PIN itself).
-private const val DEMO_PIN = "1234"
 
 private val CardBorder = Color(0xFF1E3D63)
 
@@ -360,8 +358,10 @@ private fun StatusRow(title: String, subtitle: String, state: StepState) {
 
 @Composable
 private fun PinDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val context = LocalContext.current
+    val hasPin = remember { PinManager.hasPin(context) }
     var pin by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -371,35 +371,53 @@ private fun PinDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
         },
         text = {
             Column {
-                Text("Enter your PIN to stop the alert.", color = TextMuted, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        if (it.length <= 6 && it.all(Char::isDigit)) {
-                            pin = it
-                            wrong = false
-                        }
-                    },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    isError = wrong,
-                    supportingText = if (wrong) {
-                        { Text("Wrong PIN", color = SosRed) }
-                    } else null,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = GuardianGreen,
-                        unfocusedBorderColor = CardBorder,
-                        cursorColor = GuardianGreen
+                if (!hasPin) {
+                    // No PIN yet: allow cancel, but tell the user why that is risky
+                    Text(
+                        "You have not set a PIN, so anyone can cancel this alert. " +
+                                "Set a PIN in Safety Settings.",
+                        color = TextMuted,
+                        fontSize = 14.sp
                     )
-                )
+                } else {
+                    Text("Enter your PIN to stop the alert.", color = TextMuted, fontSize = 14.sp)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = {
+                            if (it.length <= 6 && it.all(Char::isDigit)) {
+                                pin = it
+                                error = null
+                            }
+                        },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        isError = error != null,
+                        supportingText = if (error != null) {
+                            { Text(error ?: "", color = SosRed) }
+                        } else null,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = GuardianGreen,
+                            unfocusedBorderColor = CardBorder,
+                            cursorColor = GuardianGreen
+                        )
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (pin == DEMO_PIN) onConfirm() else wrong = true }) {
+            TextButton(onClick = {
+                if (!hasPin) {
+                    onConfirm()
+                } else {
+                    // Checks the salted hash, with lockout after 5 wrong tries
+                    val result = PinManager.verify(context, pin)
+                    if (result == null) onConfirm() else error = result
+                }
+            }) {
                 Text("Confirm", color = SosRed, fontWeight = FontWeight.Bold)
             }
         },

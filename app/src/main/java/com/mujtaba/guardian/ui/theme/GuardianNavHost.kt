@@ -22,6 +22,7 @@ import com.mujtaba.guardian.components.BottomTab
 import com.mujtaba.guardian.data.ContactRepository
 import com.mujtaba.guardian.screens.HomeScreen
 import com.mujtaba.guardian.screens.RegistrationScreen
+import com.mujtaba.guardian.screens.SettingsScreen
 import com.mujtaba.guardian.screens.SosActivatedScreen
 import com.mujtaba.guardian.screens.SplashScreen
 import com.mujtaba.guardian.screens.TrustedContactsScreen
@@ -97,7 +98,7 @@ fun GuardianNavHost() {
         composable(Routes.CONTACTS) { TrustedContactsScreen(onTabSelected = onTabSelected) }
         composable(Routes.LOCATION) { PlaceholderScreen("Live Location screen yahan aayegi") }
         composable(Routes.PROFILE) { PlaceholderScreen("Profile screen yahan aayegi") }
-        composable(Routes.SETTINGS) { PlaceholderScreen("Safety Settings screen yahan aayegi") }
+        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.SOS) {
             SosActivatedScreen(onCancelled = { nav.popBackStack() })
         }
