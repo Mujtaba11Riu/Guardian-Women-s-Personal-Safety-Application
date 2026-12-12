@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,17 +13,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.mujtaba.guardian.components.BottomTab
+import com.mujtaba.guardian.data.ContactRepository
 import com.mujtaba.guardian.screens.HomeScreen
 import com.mujtaba.guardian.screens.RegistrationScreen
+import com.mujtaba.guardian.screens.SosActivatedScreen
 import com.mujtaba.guardian.screens.SplashScreen
+import com.mujtaba.guardian.screens.TrustedContactsScreen
 import com.mujtaba.guardian.screens.WelcomeScreen
 import com.mujtaba.guardian.ui.theme.GuardianNavy
-
-import com.mujtaba.guardian.screens.SosActivatedScreen
 
 object Routes {
     const val SPLASH = "splash"
@@ -40,6 +44,12 @@ object Routes {
 fun GuardianNavHost() {
     val nav = rememberNavController()
     var userName by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val contactRepo = remember { ContactRepository.get(context) }
+    val contacts by contactRepo.contacts.collectAsState()
+
+    // Bottom-bar tabs: go to the tab without piling screens on the back stack
+    val onTabSelected: (BottomTab) -> Unit = { tab -> nav.navigateTab(tab) }
 
     NavHost(navController = nav, startDestination = Routes.SPLASH) {
         composable(Routes.SPLASH) {
@@ -71,27 +81,35 @@ fun GuardianNavHost() {
         composable(Routes.HOME) {
             HomeScreen(
                 userName = userName,
+                totalContacts = contacts.size,
+                verifiedContacts = contacts.count { it.isVerified },
                 onSosActivated = { nav.navigate(Routes.SOS) },
                 onContacts = { nav.navigate(Routes.CONTACTS) },
                 onLiveLocation = { nav.navigate(Routes.LOCATION) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
-                onTabSelected = { tab ->
-                    when (tab) {
-                        BottomTab.Home -> Unit
-                        BottomTab.Contacts -> nav.navigate(Routes.CONTACTS)
-                        BottomTab.Location -> nav.navigate(Routes.LOCATION)
-                        BottomTab.Profile -> nav.navigate(Routes.PROFILE)
-                    }
-                }
+                onTabSelected = onTabSelected
             )
         }
-        composable(Routes.CONTACTS) { PlaceholderScreen("Contacts screen yahan aayegi") }
+        composable(Routes.CONTACTS) { TrustedContactsScreen(onTabSelected = onTabSelected) }
         composable(Routes.LOCATION) { PlaceholderScreen("Live Location screen yahan aayegi") }
         composable(Routes.PROFILE) { PlaceholderScreen("Profile screen yahan aayegi") }
         composable(Routes.SETTINGS) { PlaceholderScreen("Safety Settings screen yahan aayegi") }
         composable(Routes.SOS) {
             SosActivatedScreen(onCancelled = { nav.popBackStack() })
         }
+    }
+}
+
+private fun NavHostController.navigateTab(tab: BottomTab) {
+    val route = when (tab) {
+        BottomTab.Home -> Routes.HOME
+        BottomTab.Contacts -> Routes.CONTACTS
+        BottomTab.Location -> Routes.LOCATION
+        BottomTab.Profile -> Routes.PROFILE
+    }
+    navigate(route) {
+        popUpTo(Routes.HOME)
+        launchSingleTop = true
     }
 }
 

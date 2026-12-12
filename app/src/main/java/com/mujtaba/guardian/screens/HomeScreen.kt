@@ -68,6 +68,8 @@ private val CardBorder = Color(0xFF1E3D63)
 @Composable
 fun HomeScreen(
     userName: String,
+    totalContacts: Int,
+    verifiedContacts: Int,
     onSosActivated: () -> Unit,
     onContacts: () -> Unit,
     onLiveLocation: () -> Unit,
@@ -173,8 +175,12 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard(
                     label = "CONTACTS",
-                    value = "3 Ready",
-                    sub = "All verified",
+                    value = if (verifiedContacts > 0) "$verifiedContacts Ready" else "None ready",
+                    sub = when {
+                        totalContacts == 0 -> "Add a contact"
+                        verifiedContacts == totalContacts -> "All verified"
+                        else -> "${totalContacts - verifiedContacts} pending"
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
@@ -202,7 +208,7 @@ fun HomeScreen(
             ) {
                 QuickCard(
                     title = "Contacts",
-                    subtitle = "3 trusted",
+                    subtitle = "$totalContacts trusted",
                     icon = Icons.Filled.Person,
                     onClick = onContacts,
                     modifier = Modifier
