@@ -1,6 +1,8 @@
 package com.mujtaba.guardian.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -44,17 +47,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mujtaba.guardian.sos.SosManager
+import com.mujtaba.guardian.sos.SosStatus
+import com.mujtaba.guardian.sos.StepState
 import com.mujtaba.guardian.ui.theme.GuardianCard
 import com.mujtaba.guardian.ui.theme.GuardianGreen
 import com.mujtaba.guardian.ui.theme.GuardianNavy
@@ -70,10 +78,13 @@ private val CardBorder = Color(0xFF1E3D63)
 
 @Composable
 fun SosActivatedScreen(onCancelled: () -> Unit) {
+    val context = LocalContext.current
     var seconds by remember { mutableIntStateOf(0) }
-    var gpsDone by remember { mutableStateOf(false) }
-    var smsDone by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf(SosStatus()) }
     var showPinDialog by remember { mutableStateOf(false) }
+    var permissionsChecked by remember { mutableStateOf(false) }
+    // Saved across screen rotation so the SMS is never sent twice
+    var started by rememberSaveable { mutableStateOf(false) }
 
     // Running timer
     LaunchedEffect(Unit) {
@@ -83,12 +94,23 @@ fun SosActivatedScreen(onCancelled: () -> Unit) {
         }
     }
 
-    // DEMO ONLY: simulated progress. Real GPS/SMS/calling is added in a later step.
+    // If any permission is still missing, ask once, then continue with what was granted
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionsChecked = true }
+
     LaunchedEffect(Unit) {
-        delay(1200)
-        gpsDone = true
-        delay(1200)
-        smsDone = true
+        val missing = SosManager.missingPermissions(context)
+        if (missing.isEmpty()) permissionsChecked = true
+        else permissionLauncher.launch(missing.toTypedArray())
+    }
+
+    // The real emergency sequence: location -> SMS -> call
+    LaunchedEffect(permissionsChecked) {
+        if (permissionsChecked && !started) {
+            started = true
+            SosManager.trigger(context) { status = it }
+        }
     }
 
     // Back button must not silently cancel an emergency
@@ -157,23 +179,11 @@ fun SosActivatedScreen(onCancelled: () -> Unit) {
 
             Spacer(Modifier.height(18.dp))
 
-            StatusRow(
-                title = "GPS Location",
-                subtitle = if (gpsDone) "Sharing live" else "Getting location...",
-                done = gpsDone
-            )
+            StatusRow(title = "GPS Location", subtitle = status.locationText, state = status.location)
             Spacer(Modifier.height(10.dp))
-            StatusRow(
-                title = "Emergency SMS",
-                subtitle = if (smsDone) "Sent to your contacts" else "Sending...",
-                done = smsDone
-            )
+            StatusRow(title = "Emergency SMS", subtitle = status.smsText, state = status.sms)
             Spacer(Modifier.height(10.dp))
-            StatusRow(
-                title = "Contact Notification",
-                subtitle = "Calling your first contact...",
-                done = false
-            )
+            StatusRow(title = "Emergency Call", subtitle = status.callText, state = status.call)
 
             Spacer(Modifier.height(20.dp))
 
@@ -214,7 +224,7 @@ fun SosActivatedScreen(onCancelled: () -> Unit) {
                     .background(CardBorder)
             )
             Text(
-                text = "Location, SMS and calls continue until you cancel",
+                text = "Cancel only when you are safe",
                 color = TextMuted,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -280,8 +290,10 @@ private fun PulsingAlert() {
 }
 
 @Composable
-private fun StatusRow(title: String, subtitle: String, done: Boolean) {
+private fun StatusRow(title: String, subtitle: String, state: StepState) {
     val shape = RoundedCornerShape(18.dp)
+    val done = state == StepState.DONE
+    val failed = state == StepState.FAILED
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -298,15 +310,20 @@ private fun StatusRow(title: String, subtitle: String, done: Boolean) {
                 .background(if (done) Color(0xFF163D2E) else Color(0xFF3A2030)),
             contentAlignment = Alignment.Center
         ) {
-            if (done) {
-                Icon(
+            when {
+                done -> Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = "Done",
                     tint = GuardianGreen,
                     modifier = Modifier.size(20.dp)
                 )
-            } else {
-                Box(
+                failed -> Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Failed",
+                    tint = SosRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                else -> Box(
                     modifier = Modifier
                         .size(14.dp)
                         .clip(CircleShape)
@@ -328,7 +345,12 @@ private fun StatusRow(title: String, subtitle: String, done: Boolean) {
         }
 
         Text(
-            text = if (done) "Done" else "In progress",
+            text = when (state) {
+                StepState.DONE -> "Done"
+                StepState.FAILED -> "Failed"
+                StepState.IN_PROGRESS -> "In progress"
+                StepState.WAITING -> "Waiting"
+            },
             color = if (done) GuardianGreen else SosRed,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold

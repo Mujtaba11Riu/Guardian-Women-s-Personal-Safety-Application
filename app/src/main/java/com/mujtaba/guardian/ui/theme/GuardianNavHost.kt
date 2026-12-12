@@ -26,6 +26,7 @@ import com.mujtaba.guardian.screens.SosActivatedScreen
 import com.mujtaba.guardian.screens.SplashScreen
 import com.mujtaba.guardian.screens.TrustedContactsScreen
 import com.mujtaba.guardian.screens.WelcomeScreen
+import com.mujtaba.guardian.sos.RequestSosPermissions
 import com.mujtaba.guardian.ui.theme.GuardianNavy
 import com.mujtaba.guardian.data.UserProfile
 
@@ -81,6 +82,7 @@ fun GuardianNavHost() {
             )
         }
         composable(Routes.HOME) {
+            RequestSosPermissions()
             HomeScreen(
                 userName = userName,
                 totalContacts = contacts.size,
