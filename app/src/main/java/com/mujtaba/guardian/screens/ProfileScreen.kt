@@ -41,6 +41,7 @@ import com.mujtaba.guardian.components.GuardianBottomBar
 import com.mujtaba.guardian.data.ContactRepository
 import com.mujtaba.guardian.data.PhoneUtils
 import com.mujtaba.guardian.data.UserProfile
+import com.mujtaba.guardian.security.AccountManager
 import com.mujtaba.guardian.security.PinManager
 import com.mujtaba.guardian.sos.SosManager
 import com.mujtaba.guardian.ui.theme.GuardianCard
@@ -55,6 +56,7 @@ private val ProfileAmber = Color(0xFFFFB547)
 fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onOpenContacts: () -> Unit,
+    onLogout: () -> Unit,
     onTabSelected: (BottomTab) -> Unit
 ) {
     val context = LocalContext.current
@@ -153,6 +155,24 @@ fun ProfileScreen(
             }
             Spacer(Modifier.height(6.dp))
             Text("Tap a card to manage it.", color = TextMuted, fontSize = 12.sp)
+
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Log out",
+                color = Color(0xFFFF5263),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.5.dp, Color(0xFFFF5263), RoundedCornerShape(16.dp))
+                    .clickable {
+                        AccountManager.logout(context)
+                        onLogout()
+                    }
+                    .padding(vertical = 14.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
 
             Spacer(Modifier.height(24.dp))
         }

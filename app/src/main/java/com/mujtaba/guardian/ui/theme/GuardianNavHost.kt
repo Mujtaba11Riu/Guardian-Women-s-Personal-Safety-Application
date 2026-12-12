@@ -22,6 +22,7 @@ import com.mujtaba.guardian.components.BottomTab
 import com.mujtaba.guardian.data.ContactRepository
 import com.mujtaba.guardian.screens.HomeScreen
 import com.mujtaba.guardian.screens.LiveLocationScreen
+import com.mujtaba.guardian.screens.LoginScreen
 import com.mujtaba.guardian.screens.ProfileScreen
 import com.mujtaba.guardian.screens.RegistrationScreen
 import com.mujtaba.guardian.screens.SettingsScreen
@@ -32,11 +33,13 @@ import com.mujtaba.guardian.screens.WelcomeScreen
 import com.mujtaba.guardian.sos.RequestSosPermissions
 import com.mujtaba.guardian.ui.theme.GuardianNavy
 import com.mujtaba.guardian.data.UserProfile
+import com.mujtaba.guardian.security.AccountManager
 
 object Routes {
     const val SPLASH = "splash"
     const val WELCOME = "welcome"
     const val REGISTER = "register"
+    const val LOGIN = "login"
     const val HOME = "home"
     const val CONTACTS = "contacts"
     const val LOCATION = "location"
@@ -60,7 +63,13 @@ fun GuardianNavHost() {
     NavHost(navController = nav, startDestination = Routes.SPLASH) {
         composable(Routes.SPLASH) {
             SplashScreen(onFinished = {
-                nav.navigate(Routes.WELCOME) {
+                // Logged in before -> Home. Has an account -> Login. New user -> Welcome.
+                val next = when {
+                    AccountManager.isLoggedIn(context) -> Routes.HOME
+                    AccountManager.hasAccount(context) -> Routes.LOGIN
+                    else -> Routes.WELCOME
+                }
+                nav.navigate(next) {
                     popUpTo(Routes.SPLASH) { inclusive = true }
                 }
             })
@@ -68,18 +77,39 @@ fun GuardianNavHost() {
         composable(Routes.WELCOME) {
             WelcomeScreen(
                 onGetStarted = { nav.navigate(Routes.REGISTER) },
-                onLogin = { nav.navigate(Routes.REGISTER) },
+                onLogin = { nav.navigate(Routes.LOGIN) },
                 onCreateAccount = { nav.navigate(Routes.REGISTER) }
             )
         }
         composable(Routes.REGISTER) {
             RegistrationScreen(
                 onBack = { nav.popBackStack() },
-                onLogin = { nav.popBackStack() },
-                onCreateAccount = { name ->
-                    userProfile.saveName(name)
+                onLogin = {
+                    nav.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.REGISTER) { inclusive = true }
+                    }
+                },
+                onCreateAccount = { name, phone, email, password ->
+                    val error = AccountManager.register(context, name, phone, email, password)
+                    if (error == null) {
+                        nav.navigate(Routes.HOME) {
+                            popUpTo(0) { inclusive = true } // clear the whole back stack
+                        }
+                    }
+                    error
+                }
+            )
+        }
+        composable(Routes.LOGIN) {
+            LoginScreen(
+                onLoggedIn = {
                     nav.navigate(Routes.HOME) {
-                        popUpTo(Routes.WELCOME) { inclusive = true }
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onCreateAccount = {
+                    nav.navigate(Routes.REGISTER) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
                     }
                 }
             )
@@ -103,6 +133,11 @@ fun GuardianNavHost() {
             ProfileScreen(
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenContacts = { nav.navigateTab(BottomTab.Contacts) },
+                onLogout = {
+                    nav.navigate(Routes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
                 onTabSelected = onTabSelected
             )
         }

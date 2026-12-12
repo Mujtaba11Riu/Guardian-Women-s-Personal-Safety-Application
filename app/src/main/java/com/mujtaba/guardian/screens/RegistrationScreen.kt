@@ -60,7 +60,8 @@ import com.mujtaba.guardian.ui.theme.TextMuted
 @Composable
 fun RegistrationScreen(
     onBack: () -> Unit,
-    onCreateAccount: (String) -> Unit,
+    /** Returns null on success, or an error message to show. */
+    onCreateAccount: (name: String, phone: String, email: String, password: String) -> String?,
     onLogin: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -209,11 +210,10 @@ fun RegistrationScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        //ya b chang kia ha
         Button(
             onClick = {
                 val result = validate()
-                if (result == null) onCreateAccount(name.trim()) else error = result
+                error = result ?: onCreateAccount(name.trim(), phone.trim(), email.trim(), password)
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -266,7 +266,7 @@ private fun IconBadge(icon: ImageVector) {
 }
 
 @Composable
-private fun FormField(
+internal fun FormField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
